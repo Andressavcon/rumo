@@ -25,8 +25,8 @@ import {
   ymLabel,
   ymOf,
 } from "@/lib/logic";
-import { CODE_RE, newCode, normalizeCode, sanitizePersonal, sanitizeTrip } from "@/lib/merge";
-import { fetchExisting, syncErrorText } from "@/lib/sync";
+import { CODE_RE, formatCodeInput, newCode, normalizeCode, sanitizePersonal, sanitizeTrip } from "@/lib/merge";
+import { SyncError, fetchExisting, syncErrorText } from "@/lib/sync";
 import type { Cost, EventType, Extra, ExtraCat, Link, PayMethod, PersonalDoc, StayType, TripDoc, TripEvent } from "@/lib/types";
 import type { Actions, CostInput } from "./Rumo";
 import { PayIcon, Sheet, Tag, TypeIcon } from "./ui";
@@ -600,20 +600,22 @@ export function JoinTrip({ onJoin, actions, onClose }: { onJoin: (code: string, 
   const [busy, setBusy] = useState(false);
   const join = async () => {
     const c = normalizeCode(code);
-    if (!CODE_RE.test(c)) return actions.toast("Código inválido");
+    if (!CODE_RE.test(c)) return actions.toast("O convite tem 8 letras e números");
     setBusy(true);
     try {
       onJoin(c, await fetchExisting("trip", c));
     } catch (e) {
-      actions.toast(syncErrorText(e));
+      // digitou a chave pessoal no lugar do convite?
+      const isKey = e instanceof SyncError && e.reason === "not-found" && (await fetchExisting("personal", c).then(() => true, () => false));
+      actions.toast(isKey ? "Essa é uma chave pessoal: use em Configurações → Seus aparelhos" : syncErrorText(e));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Sheet title="Entrar numa viagem" onClose={onClose}>
-      <div className="muted text-sm">Digite o código que a pessoa te passou. Você vai ver e poder editar o roteiro da viagem. Os valores de cada um continuam privados.</div>
-      <input className="mt-3 code-in" placeholder="ABCD-EF23" value={code} onChange={(e) => setCode(e.target.value)} autoCapitalize="characters" maxLength={9} />
+    <Sheet title="Entrar com convite" onClose={onClose}>
+      <div className="muted text-sm">Digite o convite que a pessoa te mandou. Você vai ver e poder editar o roteiro da viagem. Os valores de cada um continuam privados.</div>
+      <input className="mt-3 code-in" placeholder="ABCD-EF23" value={code} onChange={(e) => setCode(formatCodeInput(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={9} />
       <button className="btn p w-full" style={{ marginTop: 14, padding: 15 }} disabled={busy} onClick={join}>
         Entrar
       </button>
@@ -625,7 +627,7 @@ function CodeShow({ code, toast }: { code: string; toast: (t: string) => void })
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      toast("Código copiado");
+      toast("Copiado");
     } catch {
       toast("Não consegui copiar");
     }
@@ -633,7 +635,7 @@ function CodeShow({ code, toast }: { code: string; toast: (t: string) => void })
   return (
     <div className="flex items-center justify-between mt-3">
       <span className="code">{code}</span>
-      <button className="round glass" onClick={copy} aria-label="Copiar código">
+      <button className="round glass" onClick={copy} aria-label="Copiar">
         <LuCopy className="ico" />
       </button>
     </div>
@@ -646,10 +648,13 @@ export function TripSettings({
   setCode,
   syncNow,
   syncing,
+  linked,
   actions,
   onClose,
 }: {
   doc: TripDoc;
+  /** aparelho com código pessoal: a viagem já vai pros seus aparelhos */
+  linked: boolean;
   code: string;
   setCode: (c: string) => void;
   syncNow: () => void;
@@ -679,7 +684,7 @@ export function TripSettings({
 
       <div className="f">
         <div className="flex items-center justify-between">
-          <label className="lab">Compartilhar esta viagem</label>
+          <label className="lab">Convidar pra esta viagem</label>
           {code && (
             <button className="add inline-flex items-center gap-1" onClick={syncNow} disabled={syncing}>
               <LuRefreshCw className="ico" /> Sincronizar agora
@@ -687,17 +692,19 @@ export function TripSettings({
           )}
         </div>
         <div className="glass rounded-[20px] p-4">
-          <div className="muted text-[13px]">Quem tiver o código vê e edita o roteiro desta viagem, em qualquer aparelho. Use também no seu tablet. Os valores de cada pessoa continuam privados.</div>
+          <div className="muted text-[13px]">Mande o convite pra quem viaja junto: a pessoa vê e edita o roteiro desta viagem. Os valores de cada pessoa continuam privados.</div>
           {code ? (
             <>
               <CodeShow code={code} toast={actions.toast} />
-              <button className="add" onClick={() => (armOff ? (setCode(""), setArmOff(false)) : setArmOff(true))}>
-                {armOff ? "Toque de novo pra parar de sincronizar (os dados continuam aqui)" : "Parar de sincronizar neste aparelho"}
-              </button>
+              {!linked && (
+                <button className="add" onClick={() => (armOff ? (setCode(""), setArmOff(false)) : setArmOff(true))}>
+                  {armOff ? "Toque de novo pra parar de sincronizar (os dados continuam aqui)" : "Parar de sincronizar neste aparelho"}
+                </button>
+              )}
             </>
           ) : (
             <button className="btn p w-full mt-3" onClick={() => setCode(newCode())}>
-              Criar código da viagem
+              Criar convite
             </button>
           )}
         </div>
@@ -705,9 +712,9 @@ export function TripSettings({
 
       <button className="btn d w-full" style={{ marginTop: 22 }} onClick={() => (armDel ? actions.deleteTrip(doc.trip.id) : setArmDel(true))}>
         <LuTrash2 className="ico" />{" "}
-        {armDel ? `Toque de novo: apaga a viagem${n ? ` e ${n} ${n === 1 ? "evento" : "eventos"}` : ""} deste aparelho` : "Excluir viagem"}
+        {armDel ? `Toque de novo: apaga a viagem${n ? ` e ${n} ${n === 1 ? "evento" : "eventos"}` : ""} ${linked ? "dos seus aparelhos" : "deste aparelho"}` : "Excluir viagem"}
       </button>
-      {code && <div className="priv">Quem entrou com o código continua com a viagem no aparelho dela.</div>}
+      {code && <div className="priv">Quem entrou com o convite continua com a viagem no aparelho dela.</div>}
     </Sheet>
   );
 }
@@ -740,7 +747,7 @@ export function GlobalSettings({
 
   const enter = async () => {
     const c = normalizeCode(join);
-    if (!CODE_RE.test(c)) return actions.toast("Código inválido");
+    if (!CODE_RE.test(c)) return actions.toast("A chave tem 8 letras e números");
     setBusy(true);
     try {
       setCode(c, await fetchExisting("personal", c));
@@ -787,9 +794,9 @@ export function GlobalSettings({
       </div>
 
       <div className="f">
-        <label className="lab">Seus valores em outros aparelhos</label>
+        <label className="lab">Seus aparelhos</label>
         <div className="glass rounded-[20px] p-4">
-          <div className="muted text-[13px]">O código pessoal leva seus valores, formas de pagamento e gastos extras do celular pro tablet. É só seu: não compartilhe.</div>
+          <div className="muted text-[13px]">Sua chave pessoal leva tudo pros seus outros aparelhos (celular, tablet, computador): viagens, valores, formas de pagamento e gastos extras. Funciona como uma senha: não mande pra ninguém. Pra viajar junto com alguém, use o convite da viagem.</div>
           {code ? (
             <>
               <CodeShow code={code} toast={actions.toast} />
@@ -800,10 +807,10 @@ export function GlobalSettings({
           ) : (
             <>
               <button className="btn p w-full mt-3" onClick={() => setCode(newCode())}>
-                Criar código pessoal
+                Criar minha chave
               </button>
               <div className="flex gap-2 mt-2">
-                <input placeholder="Já tenho um código" value={join} onChange={(e) => setJoin(e.target.value)} autoCapitalize="characters" maxLength={9} />
+                <input placeholder="Já tenho uma chave" value={join} onChange={(e) => setJoin(formatCodeInput(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={9} />
                 <button className="btn g" disabled={busy} onClick={enter}>
                   Entrar
                 </button>

@@ -37,10 +37,10 @@ export async function fetchExisting<K extends SyncKind>(kind: K, code: string): 
 export function syncErrorText(e: unknown) {
   const r = e instanceof SyncError ? e.reason : "server";
   return {
-    "not-found": "Código não encontrado",
+    "not-found": "Não encontrei esse código",
     offline: "Sem internet",
     "no-db": "Servidor sem banco configurado",
-    "code-taken": "Esse código já pertence a outra viagem",
+    "code-taken": "Esse convite já pertence a outra viagem",
     server: "Erro ao conectar",
   }[r];
 }

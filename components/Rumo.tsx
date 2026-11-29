@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LuCalendarDays, LuChevronLeft, LuClock, LuListChecks, LuMenu, LuPlus, LuSettings, LuX } from "react-icons/lu";
 import { MO, WD, hm, newId, tripStatus, ymd } from "@/lib/logic";
-import { emptyPersonal, mergePersonal, mergeTrip, newTripDoc } from "@/lib/merge";
+import { emptyPersonal, mergePersonal, mergeTrip, newCode, newTripDoc } from "@/lib/merge";
 import * as store from "@/lib/store";
-import { SyncError, syncDoc } from "@/lib/sync";
+import { SyncError, fetchExisting, syncDoc } from "@/lib/sync";
 import type { Cost, EventType, Extra, PersonalDoc, TripDoc, TripEvent } from "@/lib/types";
 import { EventDetail, EventForm, ExtraForm, GlobalSettings, JoinTrip, NewTrip, TripSettings, type FormPre } from "./sheets";
 import { Splash, StatusDot, Toast, type SyncState } from "./ui";
@@ -129,9 +129,9 @@ export default function Rumo() {
 
   /* ---------- sincronização ---------- */
   const runSync = useCallback(async () => {
-    const k = codesRef.current;
-    const tripCodes = Object.entries(k.trips).filter(([id]) => tripsRef.current[id]);
-    if (!tripCodes.length && !k.personal) {
+    const k0 = codesRef.current;
+    const hasTripCodes = Object.keys(k0.trips).some((id) => tripsRef.current[id]);
+    if (!hasTripCodes && !k0.personal) {
       setSync({ state: "local" });
       return;
     }
@@ -142,6 +142,65 @@ export default function Rumo() {
     busy.current = true;
     setSync((s) => ({ ...s, state: "syncing" }));
     let failed: SyncState | null = null;
+    const fail = (e: unknown) => {
+      failed = e instanceof SyncError && e.reason === "offline" ? "offline" : e instanceof SyncError && e.reason === "no-db" ? "no-db" : "error";
+    };
+
+    // 1. código pessoal: traz o que os seus outros aparelhos mandaram
+    let personalOk = false;
+    let pushPersonal = false;
+    if (k0.personal) {
+      try {
+        const r = await syncDoc("personal", k0.personal, personalRef.current);
+        if (r.data) putPersonal(mergePersonal(r.data, personalRef.current));
+        personalOk = true;
+      } catch (e) {
+        fail(e);
+      }
+    }
+
+    // 2. suas viagens: cada uma ganha um código e fica listada no código pessoal
+    if (personalOk) {
+      const p = personalRef.current;
+      const myTrips = { ...p.trips };
+      const codes = { ...codesRef.current.trips };
+      const trips = { ...tripsRef.current };
+      let changedP = false;
+      let changedT = false;
+      for (const id of Object.keys(trips)) {
+        if (p.deleted[id] && !myTrips[id]) {
+          // excluída em outro aparelho seu
+          delete trips[id];
+          delete codes[id];
+          changedT = true;
+        } else if (!myTrips[id]) {
+          myTrips[id] = { code: codes[id] || newCode(), updatedAt: Date.now() };
+          changedP = true;
+        }
+        if (myTrips[id] && codes[id] !== myTrips[id].code) codes[id] = myTrips[id].code;
+      }
+      // viagens que estão em outro aparelho seu e ainda não neste
+      for (const [id, t] of Object.entries(myTrips)) {
+        if (trips[id]) continue;
+        try {
+          const d = await fetchExisting("trip", t.code);
+          trips[id] = d;
+          codes[id] = t.code;
+          changedT = true;
+        } catch (e) {
+          if (!(e instanceof SyncError && e.reason === "not-found")) fail(e);
+        }
+      }
+      if (changedT) putTrips(trips);
+      putCodes({ ...codesRef.current, trips: codes });
+      if (changedP) {
+        putPersonal({ ...personalRef.current, trips: myTrips });
+        pushPersonal = true;
+      }
+    }
+
+    // 3. roteiros
+    const tripCodes = Object.entries(codesRef.current.trips).filter(([id]) => tripsRef.current[id]);
     for (const [id, code] of tripCodes) {
       try {
         const r = await syncDoc("trip", code, tripsRef.current[id]);
@@ -151,25 +210,31 @@ export default function Rumo() {
         if (e instanceof SyncError && e.reason === "code-taken") {
           const { [id]: _, ...rest } = codesRef.current.trips;
           putCodes({ ...codesRef.current, trips: rest });
-          toast("Esse código já era de outra viagem. Crie outro.");
-        } else failed = e instanceof SyncError && e.reason === "offline" ? "offline" : e instanceof SyncError && e.reason === "no-db" ? "no-db" : "error";
+          const { [id]: __, ...myRest } = personalRef.current.trips;
+          putPersonal({ ...personalRef.current, trips: myRest });
+          pushPersonal = true;
+          again.current = true; // gera outro código na próxima rodada
+        } else fail(e);
       }
     }
-    if (k.personal) {
+
+    // 4. manda a lista de viagens atualizada (depois dos roteiros, pra os outros aparelhos já acharem)
+    if (pushPersonal && personalOk && codesRef.current.personal) {
       try {
-        const r = await syncDoc("personal", k.personal, personalRef.current);
+        const r = await syncDoc("personal", codesRef.current.personal, personalRef.current);
         if (r.data) putPersonal(mergePersonal(r.data, personalRef.current));
       } catch (e) {
-        failed = e instanceof SyncError && e.reason === "offline" ? "offline" : e instanceof SyncError && e.reason === "no-db" ? "no-db" : "error";
+        fail(e);
       }
     }
+
     setSync(failed ? (s) => ({ ...s, state: failed! }) : { state: "ok", at: Date.now() });
     busy.current = false;
     if (again.current) {
       again.current = false;
       setTimeout(runSync, 300);
     }
-  }, [putTrips, putPersonal, putCodes, toast]);
+  }, [putTrips, putPersonal, putCodes]);
 
   const scheduleSync = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -275,10 +340,13 @@ export default function Rumo() {
       const deleted = { ...p.deleted };
       for (const eid of Object.keys(doc.events)) if (costs[eid]) (delete costs[eid], (deleted[eid] = t));
       for (const [xid, x] of Object.entries(extras)) if (x.tripId === id) (delete extras[xid], (deleted[xid] = t));
-      commitPersonal({ costs, extras, deleted });
+      // com código pessoal, sai também dos seus outros aparelhos
+      const trips = { ...p.trips };
+      if (trips[id]) (delete trips[id], (deleted[id] = t));
+      commitPersonal({ costs, extras, trips, deleted });
       setSheet(null);
       setView("trips");
-      toast("Viagem excluída deste aparelho");
+      toast(codesRef.current.personal ? "Viagem excluída dos seus aparelhos" : "Viagem excluída deste aparelho");
     },
     saveExtra(x) {
       const p = personalRef.current;
@@ -368,7 +436,7 @@ export default function Rumo() {
                   <LuChevronLeft className="ico" /> Viagens
                 </button>
               ) : (
-                <div className="eyebrow">
+                <div className="eyebrow logo">
                   Rumo<span>.</span>
                 </div>
               )}
@@ -473,6 +541,7 @@ export default function Rumo() {
           doc={doc}
           code={codes.trips[doc.trip.id] || ""}
           setCode={(c) => setTripCode(doc.trip.id, c)}
+          linked={!!codes.personal}
           syncNow={runSync}
           syncing={sync.state === "syncing"}
           actions={actions}

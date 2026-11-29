@@ -1,6 +1,6 @@
-import type { Cost, EventType, Extra, ExtraCat, Link, PayMethod, PersonalDoc, StayType, TripDoc, TripEvent, TripInfo } from "./types";
+import type { Cost, EventType, Extra, ExtraCat, Link, MyTrip, PayMethod, PersonalDoc, StayType, TripDoc, TripEvent, TripInfo } from "./types";
 
-export const emptyPersonal = (): PersonalDoc => ({ costs: {}, extras: {}, deleted: {} });
+export const emptyPersonal = (): PersonalDoc => ({ costs: {}, extras: {}, trips: {}, deleted: {} });
 
 export function newTripDoc(info: Omit<TripInfo, "createdAt" | "updatedAt">): TripDoc {
   const t = Date.now();
@@ -42,7 +42,7 @@ export function mergeTrip(a: TripDoc, b: TripDoc): TripDoc {
 
 export function mergePersonal(a: PersonalDoc, b: PersonalDoc): PersonalDoc {
   const deleted = mergeDeleted(a.deleted, b.deleted);
-  return { costs: mergeMap(a.costs, b.costs, deleted), extras: mergeMap(a.extras, b.extras, deleted), deleted };
+  return { costs: mergeMap(a.costs, b.costs, deleted), extras: mergeMap(a.extras, b.extras, deleted), trips: mergeMap(a.trips, b.trips, deleted), deleted };
 }
 
 /* ---------- validação (servidor e importação de backup) ---------- */
@@ -150,7 +150,12 @@ export function sanitizePersonal(raw: unknown): PersonalDoc {
       date: date(x.date),
     };
   }
-  return { costs, extras, deleted: cleanDeleted(r.deleted) };
+  const trips: Record<string, MyTrip> = {};
+  for (const [k, v] of Object.entries(obj(r.trips)).slice(0, 500)) {
+    const x = obj(v);
+    if (isId(k) && typeof x.code === "string" && CODE_RE.test(x.code)) trips[k] = { code: x.code, updatedAt: num(x.updatedAt) };
+  }
+  return { costs, extras, trips, deleted: cleanDeleted(r.deleted) };
 }
 
 /* ---------- códigos ---------- */
@@ -164,6 +169,12 @@ export function newCode() {
   const s = Array.from(rnd, (n) => abc[n % abc.length]).join("");
   return s.slice(0, 4) + "-" + s.slice(4);
 }
+
+/** Formata enquanto a pessoa digita: maiúsculas e hífen depois do 4º caractere. */
+export const formatCodeInput = (v: string) => {
+  const s = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  return s.length > 4 ? s.slice(0, 4) + "-" + s.slice(4) : s;
+};
 
 export const normalizeCode = (v: string) => {
   const s = v.toUpperCase().replace(/[^A-Z0-9]/g, "");

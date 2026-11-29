@@ -64,23 +64,25 @@ Abra http://localhost:3000. Sem banco configurado, o app funciona normalmente e 
 
 ## Compartilhar
 
-Cada pessoa usa o app no próprio aparelho, com os próprios dados. Pra juntar, existem dois códigos:
+Cada pessoa usa o app no próprio aparelho, com os próprios dados. Pra juntar, existem duas coisas:
 
-| Código | Onde fica | O que leva | Com quem |
+| | Onde fica | O que leva | Com quem |
 |---|---|---|---|
-| **Código da viagem** | engrenagem dentro da viagem | o roteiro daquela viagem | quem viaja junto e os seus aparelhos |
-| **Código pessoal** | engrenagem da tela de viagens | seus valores, pagamentos e gastos extras de todas as viagens | só os seus aparelhos |
+| **Chave pessoal** | engrenagem da tela de viagens → Seus aparelhos | todas as suas viagens, valores, pagamentos e gastos extras | só os seus aparelhos (funciona como senha) |
+| **Convite** | ☰ dentro da viagem → Configurações | o roteiro daquela viagem | quem viaja junto |
 
-- Pra convidar alguém: **Criar código da viagem** e passar o código. A pessoa toca em **Entrar com código** na tela de viagens.
-- Cada viagem tem o próprio código, então dá pra compartilhar uma e deixar outra só sua.
-- Excluir uma viagem apaga só do seu aparelho. Quem entrou com o código continua com ela.
+- **Seus aparelhos**: crie a chave no celular e digite a mesma chave no tablet ou no computador. Tudo aparece lá, e as viagens novas também.
+- **Viajar junto**: crie o convite da viagem e mande pra pessoa. Ela toca em **Entrar com convite** na tela de viagens. Os valores de cada um continuam privados.
+- Cada viagem tem o próprio convite, então dá pra compartilhar uma e deixar outra só sua.
+- Excluir uma viagem apaga dos seus aparelhos (ou só deste, se você não usa chave pessoal). Quem entrou com o convite continua com ela.
+- Os códigos têm 8 letras e números (`ABCD-EF23`). O hífen entra sozinho enquanto você digita.
 
 ### Como a sincronização decide
 
 - Sincroniza ao abrir o app, ao voltar pra ele, 1,5 s depois de cada mudança e a cada 30 s com o app aberto.
 - Sem internet, tudo fica salvo no aparelho e sobe quando a conexão voltar.
 - Cada evento é resolvido separadamente: se duas pessoas mexerem no mesmo evento, vale a alteração mais recente.
-- Quem tiver um código vê e altera o que ele guarda. Trate como uma senha.
+- Quem tiver um convite vê e altera o roteiro da viagem. Quem tiver a sua chave vê e altera tudo: trate como uma senha.
 
 ## Atualizar
 

@@ -106,7 +106,7 @@ export function TripsView({ trips, personal, now, actions }: { trips: Record<str
         <div className="empty glass" style={{ marginTop: 18 }}>
           <LuLuggage className="bigic" />
           <div className="font-semibold mt-1.5">Nenhuma viagem ainda</div>
-          <div className="muted text-sm">Crie a primeira ou entre numa viagem com o código de alguém.</div>
+          <div className="muted text-sm">Crie a primeira ou entre numa viagem com o convite de alguém.</div>
         </div>
       )}
       {live.length > 0 && (
@@ -137,7 +137,7 @@ export function TripsView({ trips, personal, now, actions }: { trips: Record<str
         <LuPlus className="ico" /> Nova viagem
       </button>
       <button className="btn g w-full" style={{ marginTop: 8 }} onClick={() => actions.openSheet("join")}>
-        <LuLogIn className="ico" /> Entrar com código
+        <LuLogIn className="ico" /> Entrar com convite
       </button>
     </>
   );

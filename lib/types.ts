@@ -67,9 +67,14 @@ export type Cost = {
 export type Extra = Cost & { id: string; tripId: string; title: string; cat: ExtraCat; date: string };
 
 /** Documento privado de cada pessoa: valores e gastos extras de todas as viagens */
+/** Viagem ligada ao código pessoal: o código dela, pra os seus aparelhos acharem. */
+export type MyTrip = { code: string; updatedAt: number };
+
 export type PersonalDoc = {
   costs: Record<string, Cost>;
   extras: Record<string, Extra>;
+  /** suas viagens (id da viagem → código dela) */
+  trips: Record<string, MyTrip>;
   deleted: Record<string, number>;
 };
 
