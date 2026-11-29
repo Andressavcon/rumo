@@ -118,10 +118,17 @@ a { color: var(--acc); }
 .lrow .e { color: var(--acc); display: flex; }
 .lrow .e .ico { width: 22px; height: 22px; }
 
-.nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(var(--sab), 14px); width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 8px; z-index: 30; }
-.tabs { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 999px; padding: 5px; }
-.tabs button { border-radius: 999px; padding: 10px 4px; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.65); }
-.tabs .on { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(var(--sab), 14px); z-index: 30; }
+.menu-bg { position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade 0.15s ease-out; }
+.menu-wrap { position: relative; z-index: 36; flex: none; }
+.menu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 210px; border-radius: 22px; padding: 6px; display: flex; flex-direction: column; gap: 2px; background: rgba(28, 28, 32, 0.97); transform-origin: top right; animation: pop 0.16s ease-out; }
+.menu button { display: flex; align-items: center; gap: 12px; border-radius: 16px; padding: 12px 14px; font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.75); text-align: left; }
+.menu button .ico { width: 18px; height: 18px; }
+.menu button:hover { background: rgba(255, 255, 255, 0.06); }
+.menu .on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.menu .menu-sep { border-top: 1px solid var(--line); border-radius: 6px 6px 16px 16px; margin-top: 4px; }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .fab { width: 58px; height: 58px; border-radius: 50%; background: var(--acc); color: #000; flex: none; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(245, 165, 36, 0.35); }
 .fab .ico { width: 28px; height: 28px; }
 

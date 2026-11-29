@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LuChevronLeft, LuPlus, LuSettings } from "react-icons/lu";
+import { LuCalendarDays, LuChevronLeft, LuClock, LuListChecks, LuMenu, LuPlus, LuSettings, LuX } from "react-icons/lu";
 import { MO, WD, hm, newId, tripStatus, ymd } from "@/lib/logic";
 import { emptyPersonal, mergePersonal, mergeTrip, newTripDoc } from "@/lib/merge";
 import * as store from "@/lib/store";
@@ -54,6 +54,13 @@ export default function Rumo() {
   const [view, setView] = useState<"trips" | "trip">("trips");
   const [tripId, setTripId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("agora");
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menu]);
   const [day, setDay] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toastMsg, setToastMsg] = useState("");
@@ -374,9 +381,51 @@ export default function Rumo() {
                 <StatusDot state={sync.state} at={sync.at} />
               </div>
             </div>
-            <button className="round glass" onClick={() => setSheet({ kind: inTrip ? "tripSettings" : "settings" })} aria-label={inTrip ? "Configurações da viagem" : "Configurações"}>
-              <LuSettings className="ico" />
-            </button>
+            {inTrip ? (
+              <div className="menu-wrap">
+                <button className="round glass" onClick={() => setMenu((m) => !m)} aria-label={menu ? "Fechar menu" : "Abrir menu"} aria-expanded={menu}>
+                  {menu ? <LuX className="ico" /> : <LuMenu className="ico" />}
+                </button>
+                {menu && (
+                  <div className="menu glass" role="menu">
+                    {(
+                      [
+                        ["agora", "Agora", LuClock],
+                        ["roteiro", "Roteiro", LuCalendarDays],
+                        ["listas", "Listas", LuListChecks],
+                      ] as const
+                    ).map(([k, l, Icon]) => (
+                      <button
+                        key={k}
+                        role="menuitem"
+                        className={tab === k ? "on" : ""}
+                        onClick={() => {
+                          setTab(k);
+                          setMenu(false);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        <Icon className="ico" /> {l}
+                      </button>
+                    ))}
+                    <button
+                      role="menuitem"
+                      className="menu-sep"
+                      onClick={() => {
+                        setMenu(false);
+                        setSheet({ kind: "tripSettings" });
+                      }}
+                    >
+                      <LuSettings className="ico" /> Configurações
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button className="round glass" onClick={() => setSheet({ kind: "settings" })} aria-label="Configurações">
+                <LuSettings className="ico" />
+              </button>
+            )}
           </header>
 
           {!inTrip && <TripsView trips={trips} personal={personal} now={now} actions={actions} />}
@@ -386,32 +435,11 @@ export default function Rumo() {
         </main>
       )}
 
+      {inTrip && menu && <div className="menu-bg" onClick={() => setMenu(false)} />}
       {inTrip && (
-        <nav className="nav">
-          <div className="tabs glass">
-            {(
-              [
-                ["agora", "Agora"],
-                ["roteiro", "Roteiro"],
-                ["listas", "Listas"],
-              ] as [Tab, string][]
-            ).map(([k, l]) => (
-              <button
-                key={k}
-                className={tab === k ? "on" : ""}
-                onClick={() => {
-                  setTab(k);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-          <button className="fab" onClick={() => actions.openForm(day && tab === "roteiro" ? { date: day } : undefined)} aria-label="Adicionar evento">
-            <LuPlus className="ico" />
-          </button>
-        </nav>
+        <button className="fab nav" onClick={() => actions.openForm(day && tab === "roteiro" ? { date: day } : undefined)} aria-label="Adicionar evento">
+          <LuPlus className="ico" />
+        </button>
       )}
 
       {sheet?.kind === "detail" && detailEv && (
