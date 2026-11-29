@@ -10,6 +10,9 @@ const redis = url && token ? new Redis({ url, token }) : null;
 
 const MAX_BYTES = 512 * 1024;
 
+/** Só grava quando o resultado mudou: economiza comandos no Upstash. */
+const same = (a: unknown, b: unknown) => a != null && JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * POST /api/sync  { kind: "trip" | "personal", code: "ABCD-EF23", data?: {...} }
  * Junta o que o aparelho mandou com o que está salvo e devolve o resultado.
@@ -46,7 +49,7 @@ export async function POST(req: Request) {
     // um código pertence a uma viagem só
     if (saved && saved.trip.id !== incoming.trip.id) return NextResponse.json({ error: "code-taken" }, { status: 409 });
     const doc = saved ? mergeTrip(saved, incoming) : incoming;
-    await redis.set(key, doc);
+    if (!same(saved, doc)) await redis.set(key, doc);
     return NextResponse.json({ data: doc, exists: true });
   }
 
@@ -55,6 +58,6 @@ export async function POST(req: Request) {
     return saved ? NextResponse.json({ data: saved, exists: true }) : NextResponse.json({ exists: false });
   }
   const doc = mergePersonal(saved || emptyPersonal(), sanitizePersonal(body.data));
-  await redis.set(key, doc);
+  if (!same(saved, doc)) await redis.set(key, doc);
   return NextResponse.json({ data: doc, exists: true });
 }
