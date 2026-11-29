@@ -382,6 +382,10 @@ export default function Rumo() {
               </div>
             </div>
             {inTrip ? (
+              <div className="flex items-center gap-2 flex-none">
+              <button className="round glass" onClick={() => actions.openForm(day && tab === "roteiro" ? { date: day } : undefined)} aria-label="Adicionar evento">
+                <LuPlus className="ico acc" />
+              </button>
               <div className="menu-wrap">
                 <button className="round glass" onClick={() => setMenu((m) => !m)} aria-label={menu ? "Fechar menu" : "Abrir menu"} aria-expanded={menu}>
                   {menu ? <LuX className="ico" /> : <LuMenu className="ico" />}
@@ -421,6 +425,7 @@ export default function Rumo() {
                   </div>
                 )}
               </div>
+              </div>
             ) : (
               <button className="round glass" onClick={() => setSheet({ kind: "settings" })} aria-label="Configurações">
                 <LuSettings className="ico" />
@@ -436,11 +441,6 @@ export default function Rumo() {
       )}
 
       {inTrip && menu && <div className="menu-bg" onClick={() => setMenu(false)} />}
-      {inTrip && (
-        <button className="fab nav" onClick={() => actions.openForm(day && tab === "roteiro" ? { date: day } : undefined)} aria-label="Adicionar evento">
-          <LuPlus className="ico" />
-        </button>
-      )}
 
       {sheet?.kind === "detail" && detailEv && (
         <EventDetail ev={detailEv} entryKind={sheet.entryKind} cost={personal.costs[detailEv.id]} now={now} auto={prefs.auto} actions={actions} onClose={() => setSheet(null)} />
